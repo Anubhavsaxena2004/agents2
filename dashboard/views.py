@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -8,18 +9,27 @@ from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from pydantic import ValidationError
 
 from ai_engine.agents.discovery_agent import run_discovery
+from ai_engine.agents.profile_agent import run_profile_extraction
 from ai_engine.schemas.discovery import CandidateProfile as DiscoveryProfile
 from ai_engine.schemas.discovery import DiscoveryInput
-from dashboard.forms import DiscoveryForm, ProfileForm, RegistrationForm, split_entries
+from ai_engine.schemas.profile import ExtractedCandidateProfile, ProfileInput
+from dashboard.forms import (
+    DiscoveryForm,
+    ProfileForm,
+    RegistrationForm,
+    ResumeUploadForm,
+    split_entries,
+)
 from dashboard.models import (
     CandidateProfile,
     JobApplication,
     JobMatch,
     JobPosting,
+    Resume,
     SavedJob,
 )
 
@@ -199,10 +209,230 @@ def profile(request):
     context.update(
         {
             "form": form,
+            "resume_form": ResumeUploadForm(),
+            "resumes": Resume.objects.filter(user=request.user)[:5],
             "profile_strength": _profile_strength(current_profile, request.user),
         }
     )
     return render(request, "dashboard/profile.html", context)
+
+
+def _apply_extracted_profile(user, current_profile, extracted: ExtractedCandidateProfile, overwrite=True):
+    user_fields = []
+    if extracted.name and (overwrite or not user.get_full_name().strip()):
+        first_name, _, last_name = extracted.name.strip().partition(" ")
+        user.first_name = first_name[:150]
+        user.last_name = last_name[:150]
+        user_fields.extend(["first_name", "last_name"])
+    if extracted.email and (overwrite or not user.email.strip()):
+        user.email = extracted.email.strip()
+        user_fields.append("email")
+    if user_fields:
+        user.save(update_fields=tuple(dict.fromkeys(user_fields)))
+
+    field_updates = {
+        "phone": extracted.phone[:40],
+        "headline": extracted.headline[:180],
+        "location": extracted.location[:120],
+        "preferred_roles": ", ".join(extracted.preferred_roles),
+        "skills": ", ".join(extracted.skills),
+        "education": extracted.education,
+        "projects": "\n".join(extracted.projects),
+        "experience": "\n".join(extracted.experience),
+    }
+    changed = False
+    for attr, value in field_updates.items():
+        if value and (overwrite or not getattr(current_profile, attr, "").strip()):
+            setattr(current_profile, attr, value)
+            changed = True
+    if changed:
+        current_profile.save()
+
+
+def _serialize_profile(user, current_profile):
+    return {
+        "name": user.get_full_name() or user.username,
+        "username": user.username,
+        "email": user.email,
+        "phone": current_profile.phone,
+        "headline": current_profile.headline,
+        "location": current_profile.location,
+        "preferred_roles": split_entries(current_profile.preferred_roles),
+        "skills": split_entries(current_profile.skills),
+        "education": current_profile.education,
+        "projects": split_entries(current_profile.projects),
+        "experience": split_entries(current_profile.experience),
+        "remote_ok": current_profile.remote_ok,
+        "profile_strength": _profile_strength(current_profile, user),
+    }
+
+
+def _process_resume_upload(user, uploaded_file, apply_to_profile=True, overwrite=True):
+    pdf_bytes = uploaded_file.read()
+    uploaded_file.seek(0)
+    result = asyncio.run(
+        run_profile_extraction(ProfileInput(pdf_bytes=pdf_bytes, filename=uploaded_file.name))
+    )
+    if result.status == "failed":
+        return None, result
+
+    resume = Resume.objects.create(
+        user=user,
+        file=uploaded_file,
+        original_filename=uploaded_file.name[:255],
+        extracted_text=result.extracted_text,
+        parsed_data=result.profile.model_dump(mode="json"),
+        extraction_method=result.meta.extraction_method,
+    )
+    if apply_to_profile:
+        current_profile = _candidate_profile(user)
+        _apply_extracted_profile(user, current_profile, result.profile, overwrite=overwrite)
+    return resume, result
+
+
+@login_required
+@require_POST
+def upload_resume(request):
+    form = ResumeUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        error_text = " ".join(
+            err for errors in form.errors.values() for err in errors
+        )
+        messages.error(request, error_text or "Please choose a valid PDF resume.")
+        return redirect("profile")
+
+    uploaded = form.cleaned_data["resume_file"]
+    overwrite = form.cleaned_data.get("overwrite_existing", True)
+    resume, result = _process_resume_upload(
+        request.user,
+        uploaded,
+        apply_to_profile=True,
+        overwrite=overwrite,
+    )
+    if resume is None:
+        warning = result.meta.warnings[0] if result.meta.warnings else "Could not extract text from PDF."
+        messages.error(request, warning)
+        return redirect("profile")
+
+    if result.status == "partial_success" and result.meta.warnings:
+        messages.warning(
+            request,
+            f"Resume parsed with built-in extractor ({result.meta.warnings[0]}). Review and save any edits below.",
+        )
+    else:
+        messages.success(
+            request,
+            f"Resume parsed via {result.meta.extraction_method}. Review and save any edits below.",
+        )
+    return redirect("profile")
+
+
+@require_POST
+def resume_upload_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+    uploaded = request.FILES.get("file") or request.FILES.get("resume_file")
+    if uploaded is None:
+        return JsonResponse({"error": "Upload a PDF file using form field 'file'."}, status=400)
+
+    form = ResumeUploadForm(
+        data={"overwrite_existing": request.POST.get("overwrite", "true")},
+        files={"resume_file": uploaded},
+    )
+    if not form.is_valid():
+        return JsonResponse(
+            {"error": "Invalid resume file.", "details": form.errors},
+            status=400,
+        )
+
+    apply_flag = request.POST.get("apply", "true").lower() != "false"
+    overwrite_flag = request.POST.get("overwrite", "true").lower() != "false"
+    resume, result = _process_resume_upload(
+        request.user,
+        form.cleaned_data["resume_file"],
+        apply_to_profile=apply_flag,
+        overwrite=overwrite_flag,
+    )
+    if resume is None:
+        return JsonResponse(
+            {
+                "agent_name": result.agent_name,
+                "status": result.status,
+                "error": result.meta.warnings[0] if result.meta.warnings else "PDF extraction failed.",
+                "meta": result.meta.model_dump(mode="json"),
+            },
+            status=422,
+        )
+    return JsonResponse(
+        {
+            "agent_name": result.agent_name,
+            "status": result.status,
+            "resume_id": resume.pk,
+            "filename": resume.original_filename,
+            "profile": result.profile.model_dump(mode="json"),
+            "meta": result.meta.model_dump(mode="json"),
+        },
+        status=200,
+    )
+
+
+@require_GET
+def profile_detail_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+    current_profile = _candidate_profile(request.user)
+    resumes = [
+        {
+            "id": r.pk,
+            "filename": r.original_filename,
+            "extraction_method": r.extraction_method,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in Resume.objects.filter(user=request.user)[:10]
+    ]
+    return JsonResponse(
+        {
+            "profile": _serialize_profile(request.user, current_profile),
+            "resumes": resumes,
+        }
+    )
+
+
+@require_http_methods(["PUT"])
+def profile_update_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+    if request.content_type != "application/json":
+        return JsonResponse({"error": "Content-Type must be application/json."}, status=415)
+    if len(request.body) > 65536:
+        return JsonResponse({"error": "Request body is too large."}, status=413)
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON body."}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
+    current_profile = _candidate_profile(request.user)
+    try:
+        extracted = ExtractedCandidateProfile.model_validate(payload)
+    except ValidationError as exc:
+        details = [
+            {
+                "field": ".".join(str(part) for part in err["loc"]),
+                "message": err["msg"],
+                "type": err["type"],
+            }
+            for err in exc.errors(include_input=False)
+        ]
+        return JsonResponse({"error": "Invalid profile payload.", "details": details}, status=400)
+
+    _apply_extracted_profile(request.user, current_profile, extracted, overwrite=True)
+    if "remote_ok" in payload and isinstance(payload["remote_ok"], bool):
+        current_profile.remote_ok = payload["remote_ok"]
+        current_profile.save(update_fields=("remote_ok", "updated_at"))
+    current_profile.refresh_from_db()
+    return JsonResponse({"profile": _serialize_profile(request.user, current_profile)})
 
 
 @login_required
