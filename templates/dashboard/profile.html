@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My profile · CareerPilot{% endblock %}
+{% block breadcrumb %}My profile{% endblock %}
+{% block content %}
+  <section class="page-heading"><div><p class="eyebrow">CAREERPILOT WORKSPACE</p><h1>Your profile</h1><p class="page-subtitle">A clear picture of where you’ve been and where you want to go.</p></div></section>
+  <div class="profile-layout">
+    <form class="panel profile-form" method="post">{% csrf_token %}
+      <div class="form-heading"><div class="large-avatar">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</div><div><p class="section-kicker">YOUR CAREER SNAPSHOT</p><h2>Make it yours</h2><p>Used to personalize job discovery. Your profile is private to your account.</p></div></div>
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="form-field {% if field.name in 'headline preferred_roles skills education projects experience' %}field-full{% endif %} {% if field.name == 'remote_ok' %}checkbox-field{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</label>
+            {{ field }}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-footer"><span>✓ Saved to your private workspace</span><button class="button button-primary">Save profile</button></div>
+    </form>
+    <aside class="profile-side">
+      <section class="panel strength-panel"><p class="section-kicker">PROFILE STRENGTH</p><strong>{{ profile_strength }}<small>%</small></strong><div class="strength-track"><span style="width:{{ profile_strength }}%"></span></div><p>Fill in your headline, target roles, and skills to improve job matching.</p></section>
+      <section class="panel resume-panel"><span class="resume-icon">▤</span><h3>Your resume, your call</h3><p>Resume upload and secure parsing are planned for a later release. This MVP does not store resume files.</p><span class="coming-soon">COMING SOON</span></section>
+    </aside>
+  </div>
+{% endblock %}

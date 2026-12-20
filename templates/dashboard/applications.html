@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Applications · CareerPilot{% endblock %}
+{% block breadcrumb %}Applications{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div><p class="eyebrow">YOUR JOB SEARCH</p><h1>Your applications</h1><p class="page-subtitle">Keep every opportunity moving at your pace.</p></div>
+    <a class="button button-primary" href="{% url 'jobs' %}">＋ Find a role</a>
+  </section>
+  <div class="tracker-summary"><div><strong>{{ applications|length }}</strong><span>roles you’re keeping an eye on</span></div><p>Interested&nbsp; · &nbsp;Applied&nbsp; · &nbsp;Interviewing&nbsp; · &nbsp;Offer</p></div>
+  {% if applications %}
+    <div class="application-list">
+      {% for application in applications %}
+        <article class="application-card">
+          <div class="company-mark mark-{{ application.job.source }}">{{ application.job.company_name|slice:":1"|upper }}</div>
+          <div class="application-copy"><strong>{{ application.job.role_title }}</strong><span>{{ application.job.company_name }} · {{ application.job.location }}</span><small>Added {{ application.created_at|date:"M j, Y" }}</small></div>
+          <span class="status status-{{ application.status }}">{{ application.get_status_display }}</span>
+          <form class="status-form" method="post" action="{% url 'update_application_status' application.id %}">{% csrf_token %}
+            <label class="visually-hidden" for="status-{{ application.id }}">Update status for {{ application.job.role_title }}</label>
+            <select id="status-{{ application.id }}" name="status">
+              {% for value, label in status_choices %}<option value="{{ value }}" {% if application.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="button button-outline">Update</button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+    <p class="privacy-note">✓ Your tracker is private. Adding a role here does not apply or send an email.</p>
+  {% else %}
+    <div class="empty-state"><span class="empty-icon">▤</span><h2>Your search starts with one good fit</h2><p>When you find a role you like, add it here to keep your next steps organized.</p><a class="button button-primary" href="{% url 'jobs' %}">Explore roles →</a></div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+<article class="job-card">
+  <div class="job-main">
+    <div class="company-mark mark-{{ job.source }}">{{ job.company_name|slice:":1"|upper }}</div>
+    <div class="job-copy">
+      <div class="company-line"><strong>{{ job.company_name }}</strong><span>·</span><span>{{ job.get_source_display }}</span></div>
+      <h3>{{ job.role_title }}</h3>
+      <div class="job-meta"><span>⌖ {{ job.location|default:"Location not listed" }}</span><span>◷ {{ job.job_type|title }}</span>{% if job.posted_at %}<span>Posted {{ job.posted_at|date:"M j" }}</span>{% endif %}</div>
+      {% if job.description %}<p class="job-description">{{ job.description|truncatewords:25 }}</p>{% endif %}
+      {% if job.requirements %}<div class="skill-chips">{% for skill in job.requirements|slice:":4" %}<span>{{ skill }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="match-badge"><strong>{{ job.personalized_match_score|default:job.sample_match_score|floatformat:0 }}%</strong><span>match</span></div>
+  </div>
+  <div class="job-bottom">
+    <span class="salary-copy">{% if job.salary_range %}{{ job.salary_range }}{% else %}{% if job.source == "demo" %}Sample listing{% else %}{{ job.source|title }} listing{% endif %}{% endif %}</span>
+    <div class="job-buttons">
+      <form method="post" action="{% url 'toggle_saved_job' job.id %}">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="icon-action {% if job.id in saved_ids %}is-saved{% endif %}" aria-label="{% if job.id in saved_ids %}Remove saved role{% else %}Save role{% endif %}" title="{% if job.id in saved_ids %}Remove saved role{% else %}Save role{% endif %}">{% if job.id in saved_ids %}★{% else %}☆{% endif %}</button>
+      </form>
+      {% if job.id in tracked_ids %}
+        <a class="button button-outline" href="{% url 'applications' %}">In your tracker →</a>
+      {% else %}
+        <form method="post" action="{% url 'track_job' job.id %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="button button-outline">Add to tracker →</button>
+        </form>
+      {% endif %}
+      {% if job.apply_url and job.source != "demo" %}<a class="external-link" href="{{ job.apply_url }}" target="_blank" rel="noopener noreferrer">View listing ↗</a>{% endif %}
+    </div>
+  </div>
+</article>

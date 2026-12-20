@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in · CareerPilot{% endblock %}
+{% block auth_content %}
+  <section class="auth-card">
+    <p class="eyebrow">WELCOME BACK</p><h1>Your next chapter starts here.</h1><p class="auth-subtitle">Sign in to pick up where you left off.</p>
+    {% if form.errors %}<p class="form-errors">Your username or password wasn’t recognized.</p>{% endif %}
+    <form method="post">{% csrf_token %}
+      <label class="form-field"><span>Username</span><input type="text" name="username" autocomplete="username" required autofocus></label>
+      <label class="form-field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="button button-primary auth-submit">Sign in</button>
+    </form>
+    <p class="auth-switch">New to CareerPilot? <a href="{% url 'register' %}">Create an account</a></p>
+  </section>
+{% endblock %}

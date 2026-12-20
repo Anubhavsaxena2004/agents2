@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Find roles · CareerPilot{% endblock %}
+{% block breadcrumb %}Find roles{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div><p class="eyebrow">CAREERPILOT WORKSPACE</p><h1>Find your next role</h1><p class="page-subtitle">Good-fit opportunities, all in one place.</p></div>
+    <a class="button button-primary" href="{% url 'discover' %}">✧ Discover live roles</a>
+  </section>
+  <form class="search-toolbar" method="get">
+    <label class="search-field"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Search title, company, location" aria-label="Search roles"></label>
+    <select name="arrangement" class="select-filter" aria-label="Filter by location">
+      <option value="all" {% if arrangement == "all" %}selected{% endif %}>All locations</option>
+      <option value="remote" {% if arrangement == "remote" %}selected{% endif %}>Remote</option>
+      <option value="onsite" {% if arrangement == "onsite" %}selected{% endif %}>On-site or hybrid</option>
+    </select>
+    {% if saved_only %}<input type="hidden" name="saved" value="1">{% endif %}
+    <button class="button button-outline">Search</button>
+  </form>
+  <div class="list-toolbar"><div class="filter-links"><a class="{% if not saved_only %}selected{% endif %}" href="{% url 'jobs' %}">All roles</a><a class="{% if saved_only %}selected{% endif %}" href="{% url 'jobs' %}?saved=1">☆ Saved roles ({{ saved_ids|length }})</a></div><span class="results-count">{{ jobs|length }} roles to explore</span></div>
+  {% if jobs %}<div class="jobs-list">{% for job in jobs %}{% include "dashboard/_job_card.html" %}{% endfor %}</div>
+  {% else %}<div class="empty-state"><span class="empty-icon">⌕</span><h2>No roles found just yet</h2><p>Try a different search or discover live listings for your preferred roles.</p><a class="button button-primary" href="{% url 'discover' %}">Discover live roles →</a></div>{% endif %}
+  <p class="privacy-note">✦ Sample listings are illustrative. Live provider listings open on their original job sites.</p>
+{% endblock %}

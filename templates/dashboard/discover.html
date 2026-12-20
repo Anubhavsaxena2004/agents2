@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Live discovery · CareerPilot{% endblock %}
+{% block breadcrumb %}Live discovery{% endblock %}
+{% block content %}
+  <section class="page-heading"><div><p class="eyebrow">API-FIRST JOB SEARCH</p><h1>Discover live roles</h1><p class="page-subtitle">Search public job boards. You decide what to save or track.</p></div></section>
+  <div class="discovery-layout">
+    <form class="panel discovery-form" method="post">{% csrf_token %}
+      <div class="panel-title"><span class="resume-icon">✧</span><div><h2>Tell us what you’re looking for</h2><p>Greenhouse boards work without credentials. Adzuna and Jooble can be enabled with your own API keys.</p></div></div>
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="form-field {% if field.name == 'skills' %}field-full{% endif %} {% if field.name == 'remote_ok' %}checkbox-field{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</label>{{ field }}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="button button-primary">Search job providers →</button>
+      <p class="provider-note">Provider credentials stay on the server. No applications or emails are sent.</p>
+    </form>
+    <aside class="panel discovery-note"><p class="section-kicker">HOW MATCHING WORKS</p><h3>Simple, transparent signals</h3><ul><li>Skills found in the listing</li><li>How closely the title fits your target roles</li><li>A small boost for direct ATS listings</li></ul><p>Scores are a lightweight heuristic, not a promise or an AI judgment.</p></aside>
+  </div>
+  {% if meta %}
+    <section class="section-block">
+      <div class="section-heading"><div><p class="section-kicker">SEARCH SUMMARY</p><h2>{{ opportunities|length }} matching roles</h2></div><span class="results-count">{{ meta.raw_count }} collected · {{ meta.deduped_count }} unique · {{ meta.cache_hits }} cached</span></div>
+      {% if meta.errors %}<div class="provider-warning"><strong>Some sources were unavailable.</strong> Results from working providers are still shown.</div>{% endif %}
+      {% if opportunities %}<div class="jobs-list">{% for job in opportunities %}{% include "dashboard/_job_card.html" %}{% endfor %}</div>{% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

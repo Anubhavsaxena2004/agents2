@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Overview · CareerPilot{% endblock %}
+{% block breadcrumb %}Overview{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div><p class="eyebrow">{% now "l, F j" %}</p><h1>Good morning, {{ request.user.first_name|default:request.user.username }}.</h1><p class="page-subtitle">A little progress adds up. Here’s your job search at a glance.</p></div>
+    <a class="button button-primary" href="{% url 'jobs' %}">＋ Find a role</a>
+  </section>
+  <section class="stats-grid" aria-label="Job search summary">
+    <article class="stat-card"><div class="stat-label">Roles to explore<span class="stat-icon violet">⌕</span></div><strong class="stat-value">{{ job_count }}</strong><span class="stat-note">sample and discovered roles</span></article>
+    <article class="stat-card"><div class="stat-label">In your tracker<span class="stat-icon blue">▤</span></div><strong class="stat-value">{{ application_count }}</strong><span class="stat-note">opportunities in progress</span></article>
+    <article class="stat-card"><div class="stat-label">Interviews<span class="stat-icon green">↗</span></div><strong class="stat-value">{{ interview_count }}</strong><span class="stat-note">your next step is waiting</span></article>
+    <article class="stat-card"><div class="stat-label">Profile strength<span class="stat-icon peach">↗</span></div><strong class="stat-value">{{ profile_strength }}<small>%</small></strong><div class="strength-track"><span style="width:{{ profile_strength }}%"></span></div><a class="stat-link" href="{% url 'profile' %}">Make it shine →</a></article>
+  </section>
+  <section class="section-block">
+    <div class="section-heading"><div><p class="section-kicker">A GOOD PLACE TO START</p><h2>Roles to explore</h2></div><a class="text-link" href="{% url 'jobs' %}">See all roles →</a></div>
+    {% if recommended_jobs %}<div class="jobs-list">{% for job in recommended_jobs %}{% include "dashboard/_job_card.html" %}{% endfor %}</div>
+    {% else %}<div class="empty-state"><span class="empty-icon">⌕</span><h2>Your search starts here</h2><p>Browse sample roles or discover live listings from job providers.</p><div class="button-row"><a class="button button-outline" href="{% url 'jobs' %}">Browse sample roles</a><a class="button button-primary" href="{% url 'discover' %}">Discover live roles</a></div></div>{% endif %}
+  </section>
+  <section class="section-block">
+    <div class="section-heading"><div><p class="section-kicker">KEEP THE MOMENTUM</p><h2>Recent applications</h2></div><a class="text-link" href="{% url 'applications' %}">View tracker →</a></div>
+    {% if recent_applications %}<div class="activity-list">{% for application in recent_applications %}<div class="activity-row"><div class="company-mark mark-{{ application.job.source }}">{{ application.job.company_name|slice:":1"|upper }}</div><div class="activity-copy"><strong>{{ application.job.role_title }}</strong><span>{{ application.job.company_name }}</span></div><span class="status status-{{ application.status }}">{{ application.get_status_display }}</span></div>{% endfor %}</div>
+    {% else %}<div class="empty-inline"><span class="empty-icon">▤</span><div><strong>Your tracker is ready when you are</strong><p>Add a role when you’re ready to keep tabs on it. Nothing is submitted automatically.</p></div></div>{% endif %}
+  </section>
+{% endblock %}

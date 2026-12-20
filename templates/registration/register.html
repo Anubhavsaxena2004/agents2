@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Create account · CareerPilot{% endblock %}
+{% block auth_content %}
+  <section class="auth-card">
+    <p class="eyebrow">YOUR CAREER WORKSPACE</p><h1>Make room for what’s next.</h1><p class="auth-subtitle">Create a private account to organize your job search.</p>
+    <form method="post">{% csrf_token %}
+      {% for field in form %}
+        <label class="form-field"><span>{{ field.label }}</span>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}</label>
+      {% endfor %}
+      <button class="button button-primary auth-submit">Create account</button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+    <p class="auth-privacy">Your profile is stored in this app’s database. Don’t upload sensitive files; resume upload isn’t available yet.</p>
+  </section>
+{% endblock %}

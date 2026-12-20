@@ -1,0 +1,60 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8fa">
+    <meta name="description" content="A thoughtful workspace for finding roles and managing your job search.">
+    <title>{% block title %}CareerPilot{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'dashboard/styles.css' %}">
+  </head>
+  <body>
+    {% if request.user.is_authenticated %}
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="brand" href="{% url 'dashboard' %}"><span class="brand-mark">✦</span><span>careerpilot<span class="brand-ai">.ai</span></span></a>
+          <p class="side-label">WORKSPACE</p>
+          <nav class="side-nav" aria-label="Main navigation">
+            <a class="{% if active_page == 'overview' %}active{% endif %}" href="{% url 'dashboard' %}"><span>⌂</span>Overview</a>
+            <a class="{% if active_page == 'jobs' %}active{% endif %}" href="{% url 'jobs' %}"><span>⌕</span>Find roles</a>
+            <a class="{% if active_page == 'discover' %}active{% endif %}" href="{% url 'discover' %}"><span>✧</span>Live discovery</a>
+            <a class="{% if active_page == 'applications' %}active{% endif %}" href="{% url 'applications' %}"><span>▤</span>Applications{% if application_count %}<span class="nav-count">{{ application_count }}</span>{% endif %}</a>
+            <a class="{% if active_page == 'profile' %}active{% endif %}" href="{% url 'profile' %}"><span>◉</span>My profile</a>
+          </nav>
+          <div class="sidebar-tip">
+            <span class="tip-mark">✦</span>
+            <strong>A thoughtful search starts here</strong>
+            <p>Your profile helps you keep your next move in focus.</p>
+            <a href="{% url 'profile' %}">Update your profile <span>→</span></a>
+          </div>
+          <div class="sidebar-user">
+            <div class="avatar">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</div>
+            <div class="user-copy"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><span>Personal workspace</span></div>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" aria-label="Sign out" title="Sign out">↗</button></form>
+          </div>
+        </aside>
+        <main class="main-area">
+          <header class="topbar">
+            <div class="breadcrumbs"><span>Workspace</span><span class="slash">/</span><strong>{% block breadcrumb %}Overview{% endblock %}</strong></div>
+            <div class="topbar-note">Your next chapter looks good.</div>
+          </header>
+          <div class="page-content">
+            {% if messages %}
+              <div class="messages" role="status">
+                {% for message in messages %}<p class="message message-{{ message.tags }}">{{ message }}</p>{% endfor %}
+              </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+          </div>
+        </main>
+      </div>
+    {% else %}
+      <main class="auth-shell">
+        <a class="brand auth-brand" href="{% url 'login' %}"><span class="brand-mark">✦</span><span>careerpilot<span class="brand-ai">.ai</span></span></a>
+        {% if messages %}<div class="messages">{% for message in messages %}<p class="message message-{{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        {% block auth_content %}{% endblock %}
+      </main>
+    {% endif %}
+  </body>
+</html>
