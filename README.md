@@ -31,11 +31,17 @@ The discovery agent builds deterministic role queries, fetches provider listings
 
 The same discovery contract is available at `POST /api/opportunities/search/`. It requires an authenticated session and `application/json`, and returns normalized opportunities plus provider metadata and errors. Session-authenticated POST requests must include Django’s CSRF token.
 
+## Candidate Profile & Resume Extraction
+
+- Upload a PDF resume from **My profile** (`/profile/`) or via `POST /api/resume/upload/` to extract text locally with PyMuPDF (`pymupdf`).
+- If `GEMINI_API_KEY` or `OPENAI_API_KEY` is configured in the server environment, `ai_engine/agents/profile_agent.py` uses it to structure the extracted resume into JSON; otherwise it falls back to a built-in deterministic parser.
+- Extracted details populate your editable profile (`GET /api/profile/`, `PUT /api/profile/update/`).
+
 ## Privacy and safety
 
 - Django authentication protects profile, saved-role, discovery, and tracker pages.
 - Add-to-tracker and save actions require an explicit user click and are CSRF-protected.
 - Tracking a role does not submit an application or send a message.
 - Provider keys are read from server environment variables and are not sent to templates.
-- Resume upload, resume parsing, email integration, and automated application submission are not part of this release.
+- Email integration and automated application submission are not part of this release.
 - SQLite is the local development database. Configure a production database, HTTPS, a strong `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and appropriate `DJANGO_ALLOWED_HOSTS` before deployment.

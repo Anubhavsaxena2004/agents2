@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
+from ai_engine.services.profile.pdf_extractor import MAX_RESUME_BYTES
 from dashboard.models import CandidateProfile
 
 User = get_user_model()
@@ -24,6 +25,7 @@ class ProfileForm(forms.ModelForm):
     class Meta:
         model = CandidateProfile
         fields = (
+            "phone",
             "headline",
             "location",
             "preferred_roles",
@@ -83,3 +85,29 @@ def split_entries(value):
         for item in re.split(r"[,;\n]+", value)
         if item.strip()
     ]
+
+
+class ResumeUploadForm(forms.Form):
+    resume_file = forms.FileField(
+        label="Upload PDF resume",
+        help_text="PDF up to 5 MB. Text is extracted locally with PyMuPDF.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".pdf,application/pdf"}),
+    )
+    overwrite_existing = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Update profile fields with extracted details",
+    )
+
+    def clean_resume_file(self):
+        uploaded = self.cleaned_data["resume_file"]
+        filename = (uploaded.name or "").lower()
+        if not filename.endswith(".pdf"):
+            raise forms.ValidationError("Please upload a .pdf resume file.")
+        if uploaded.size > MAX_RESUME_BYTES:
+            raise forms.ValidationError("Resume PDF must be 5 MB or smaller.")
+        header = uploaded.read(16)
+        uploaded.seek(0)
+        if not header.lstrip().startswith(b"%PDF-"):
+            raise forms.ValidationError("Uploaded file does not appear to be a valid PDF.")
+        return uploaded

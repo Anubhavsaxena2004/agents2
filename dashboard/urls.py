@@ -15,7 +15,11 @@ urlpatterns = [
         name="update_application_status",
     ),
     path("profile/", views.profile, name="profile"),
+    path("profile/resume/upload/", views.upload_resume, name="upload_resume"),
     path("discover/", views.discover, name="discover"),
+    path("api/profile/", views.profile_detail_api, name="profile_detail_api"),
+    path("api/profile/update/", views.profile_update_api, name="profile_update_api"),
+    path("api/resume/upload/", views.resume_upload_api, name="resume_upload_api"),
     path(
         "api/opportunities/search/",
         views.search_opportunities_api,

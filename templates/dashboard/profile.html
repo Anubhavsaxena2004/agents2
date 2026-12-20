@@ -20,7 +20,36 @@
     </form>
     <aside class="profile-side">
       <section class="panel strength-panel"><p class="section-kicker">PROFILE STRENGTH</p><strong>{{ profile_strength }}<small>%</small></strong><div class="strength-track"><span style="width:{{ profile_strength }}%"></span></div><p>Fill in your headline, target roles, and skills to improve job matching.</p></section>
-      <section class="panel resume-panel"><span class="resume-icon">▤</span><h3>Your resume, your call</h3><p>Resume upload and secure parsing are planned for a later release. This MVP does not store resume files.</p><span class="coming-soon">COMING SOON</span></section>
+      <section class="panel resume-panel">
+        <span class="resume-icon">▤</span>
+        <h3>Resume upload &amp; AI extraction</h3>
+        <p>Upload a PDF resume to extract your skills, education, projects, and experience into the form.</p>
+        <form class="resume-upload-form" method="post" action="{% url 'upload_resume' %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="form-field">
+            <label for="{{ resume_form.resume_file.id_for_label }}">{{ resume_form.resume_file.label }}{% if resume_form.resume_file.help_text %}<small>{{ resume_form.resume_file.help_text }}</small>{% endif %}</label>
+            {{ resume_form.resume_file }}
+          </div>
+          <div class="form-field checkbox-field">
+            {{ resume_form.overwrite_existing }}
+            <label for="{{ resume_form.overwrite_existing.id_for_label }}">{{ resume_form.overwrite_existing.label }}</label>
+          </div>
+          <button class="button button-primary resume-submit">Parse resume →</button>
+        </form>
+        {% if resumes %}
+          <div class="resume-history">
+            <p class="section-kicker">RECENT UPLOADS</p>
+            <ul>
+              {% for item in resumes %}
+                <li>
+                  <strong>{{ item.original_filename }}</strong>
+                  <span>{{ item.extraction_method }} · {{ item.created_at|date:"M j, Y" }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </section>
     </aside>
   </div>
 {% endblock %}
